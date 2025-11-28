@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apple → Google Maps Converter</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <!-- Leaflet CSS (Map Preview) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        /* --- PREMIUM COLOR & STYLE VARIABLES --- */
+        :root {
+            --primary-accent: #3b82f6; /* A clean, modern blue */
+            --secondary-accent: #00b894; /* Green for success */
+            --danger-color: #ff6b6b;
+            --radius-xl: 16px;
+        }
+
+        /* LIGHT THEME */
+        [data-theme="light"] {
+            --bg-color: #f7f9fc;
+            --text-color: #1f2937;
+            --card-color: #ffffff;
+            --border-color: #e5e7eb;
+            --input-bg: #fdfdfe;
+            --shadow-subtle: 0 8px 25px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        /* DARK THEME - Deep Contrast */
+        [data-theme="dark"] {
+            --bg-color: #0a0a0a; /* Deep, luxurious black */
+            --text-color: #e5e7eb; /* Soft white for readability */
+            --card-color: #1a1a1a;
+            --border-color: #333333;
+            --input-bg: #222222;
+            --shadow-subtle: 0 8px 30px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.4s ease, color 0.4s ease;
+            font-family: 'Inter', sans-serif; /* Using a modern font */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .navbar {
+            background-color: var(--card-color);
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: var(--shadow-subtle);
+            padding-top: 1rem;
+            padding-bottom: 1rem;
+        }
+
+        .card {
+            background-color: var(--card-color);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-subtle);
+            transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
+            margin-bottom: 20px;
+        }
+        
+        /* --- NEON GLOW EFFECT FOR LEFT CARD --- */
+        .card-neon-glow {
+            border-color: var(--primary-accent);
+            box-shadow: 
+                0 0 15px rgba(59, 130, 246, 0.8), /* Inner brightest glow */
+                0 0 40px rgba(59, 130, 246, 0.4), /* Mid-range bloom */
+                0 0 60px rgba(59, 130, 246, 0.2); /* Outer softest halo */
+            transition: box-shadow 0.5s ease-in-out, border-color 0.3s;
+        }
+
+        .card-header {
+            border-bottom: 1px solid var(--border-color) !important;
+            padding: 1rem 1.5rem;
+        }
+
+        /* --- Input and Form Styling --- */
+        .form-control, .form-select {
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        
+        /* Fix for placeholder color in dark mode */
+        ::placeholder {
+            color: #9ca3af !important;
+            opacity: 1; 
+        }
+
+        .form-control:focus {
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            border-color: var(--primary-accent);
+            box-shadow: 0 0 0 0.1rem var(--primary-accent);
+        }
+
+        .btn-primary {
+            background-color: var(--primary-accent);
+            border-color: var(--primary-accent);
+            font-weight: 600;
+            border-radius: 8px;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+        .btn-primary:hover {
+            background-color: #2563eb;
+            border-color: #2563eb;
+            transform: translateY(-1px);
+        }
+        .btn-success {
+            background-color: var(--secondary-accent);
+            border-color: var(--secondary-accent);
+        }
+        .btn-success:hover {
+            background-color: #059877;
+            border-color: #059877;
+        }
+        .btn-outline-dark {
+            color: var(--text-color);
+            border-color: var(--border-color);
+        }
+        .btn-outline-dark:hover {
+            background-color: var(--input-bg);
+            color: var(--primary-accent);
+            border-color: var(--primary-accent);
+        }
+
+
+        /* --- A -> G ICON STYLING --- */
+        #ag-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+            color: var(--text-color); 
+            
+            /* High-contrast, dynamic background */
+            background: linear-gradient(135deg, var(--primary-accent) 0%, var(--primary-accent) 50%, #ea4335 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            
+            /* Border effect - Enhanced Glow */
+            border: 2px solid;
+            border-image: linear-gradient(45deg, var(--primary-accent), var(--secondary-accent)) 1;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.8); /* Stronger subtle glow */
+        }
+
+        /* --- Theme Toggle Switch --- */
+        .theme-toggle {
+            position: relative;
+            width: 50px;
+            height: 26px;
+            background-color: var(--border-color);
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .theme-toggle-slider {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            border-radius: 50%;
+            transition: transform 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        [data-theme="dark"] .theme-toggle-slider {
+            transform: translateX(24px);
+            background-color: var(--primary-accent);
+        }
+
+        /* --- Map Styling --- */
+        .map-wrapper {
+            position: relative;
+            height: 400px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+        #map-container {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .map-placeholder {
+            /* Ensure dark mode contrast is good */
+            background-color: var(--card-color);
+            color: var(--text-color);
+            opacity: 0.95;
+            /* Remaining styles */
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* --- History Items --- */
+        .history-item {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        .history-item:hover {
+            background-color: rgba(59, 130, 246, 0.08); /* Subtle highlight */
+        }
+
+        /* --- Footer & Tabs --- */
+        .footer {
+            margin-top: auto;
+            padding: 20px 0;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+            color: var(--text-color);
+            background-color: var(--card-color);
+            font-size: 0.85rem;
+        }
+        
+        .nav-tabs .nav-link {
+            color: var(--text-color);
+            border: none;
+            background-color: var(--input-bg);
+            margin-right: 5px;
+            border-radius: 8px 8px 0 0;
+            transition: background-color 0.3s;
+        }
+        .nav-tabs .nav-link.active {
+            color: var(--primary-accent);
+            background-color: var(--card-color);
+            border-bottom: 2px solid var(--primary-accent) !important;
+            font-weight: 600;
+        }
+
+        /* QR Code */
+        #qr-code-container {
+            display: flex;
+            justify-content: center;
+            padding: 10px;
+            background: white; /* Mandatory white background for QR code visibility */
+            border-radius: 8px;
+            width: fit-content;
+            margin: 0 auto;
+            box-shadow: var(--shadow-subtle);
+        }
+
+    </style>
+</head>
+<body data-theme="dark"> <!-- Defaulting to dark mode as requested for visibility check -->
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center gap-3" href="#">
+                <!-- A->G Icon -->
+                <div id="ag-icon" class="fw-bold p-1 rounded-3">A→G</div>
+                <span class="fw-bold fs-5" style="color: var(--text-color)">LinkConverter</span>
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <i class="bi bi-sun-fill text-warning"></i>
+                <div class="theme-toggle" onclick="toggleTheme()" title="Toggle Theme (Dark/Light)">
+                    <div class="theme-toggle-slider"></div>
+                </div>
+                <i class="bi bi-moon-fill" style="color: var(--primary-accent);"></i>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container my-5">
+        <div class="row">
+            <!-- Left Column: Input (NEON GLOW) -->
+            <div class="col-lg-6 mb-4">
+                <div class="card card-neon-glow h-100">
+                    <div class="card-header bg-transparent">
+                        <h5 class="card-title mb-0"><i class="bi bi-input-cursor-text me-2"></i>Input Source</h5>
+                    </div>
+                    <div class="card-body">
+                        <label for="appleMapsUrl" class="form-label text-muted small fw-bold">PASTE APPLE MAPS LINK OR TEXT</label>
+                        <textarea class="form-control mb-3" id="appleMapsUrl" rows="4" placeholder="e.g., https://maps.apple.com/?ll=34.0522,-118.2437"></textarea>
+                        
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary py-2 fw-bold" onclick="processConversion()">
+                                <i class="bi bi-arrow-repeat me-2"></i>Convert to Google Maps
+                            </button>
+                        </div>
+
+                        <!-- Result Section -->
+                        <div id="result-section" class="mt-4" style="display: none;">
+                            <hr style="border-color: var(--border-color);">
+                            <label class="form-label text-success small fw-bold"><i class="bi bi-check-circle-fill me-1"></i>CONVERTED GOOGLE LINK</label>
+                            
+                            <div class="input-group mb-3">
+                                <input type="text" class="form-control" id="googleMapsUrl" readonly>
+                                <button class="btn btn-primary" type="button" onclick="copyToClipboard()" title="Copy to Clipboard">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <button class="btn btn-success w-100 fw-bold" onclick="openInGoogleMaps()">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i> Open in GMaps
+                                    </button>
+                                </div>
+                                <div class="col-6">
+                                    <button class="btn btn-outline-dark w-100 fw-bold" onclick="showQRCode()">
+                                        <i class="bi bi-qr-code me-1"></i> QR Code Share
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 p-3 rounded" style="background-color: var(--input-bg); border: 1px solid var(--border-color); font-size: 0.85rem;">
+                                <strong style="color: var(--primary-accent);">Extraction Details:</strong> <span id="debug-text" class="text-muted">Waiting...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Map Preview (PLAIN) -->
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0"><i class="bi bi-geo-alt-fill me-2"></i>Location Preview</h5>
+                        <span class="badge bg-secondary" id="coords-badge" style="display:none">0,0</span>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="map-wrapper">
+                            <div id="map-placeholder" class="map-placeholder">
+                                <div>
+                                    <i class="bi bi-map display-4 text-muted mb-3"></i>
+                                    <p class="mb-0">Paste a valid URL to load the map preview.</p>
+                                </div>
+                            </div>
+                            <div id="map-container"></div>
+                        </div>
+                        <div class="mt-2 text-end">
+                            <small class="text-muted fst-italic" style="opacity: 0.7;">* Map data from OpenStreetMap</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info & History Section (PLAIN) -->
+        <div class="row mt-2">
+            <div class="col-12">
+                <ul class="nav nav-tabs" id="bottomTabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#history" type="button">History</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#help" type="button">Supported Formats</button>
+                    </li>
+                </ul>
+                <div class="tab-content card border-top-0 rounded-top-0 rounded-bottom-4 p-4">
+                    <!-- History Tab -->
+                    <div class="tab-pane fade show active" id="history">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0 text-muted">Recent Conversions</h6>
+                            <button class="btn btn-sm btn-outline-danger" onclick="clearHistory()">Clear All</button>
+                        </div>
+                        <div id="history-list" class="list-group list-group-flush">
+                            <!-- Items injected via JS -->
+                            <div class="text-muted text-center py-3">No history yet.</div>
+                        </div>
+                    </div>
+                    <!-- Help Tab -->
+                    <div class="tab-pane fade" id="help">
+                        <h6>The converter handles all common Apple Map link types:</h6>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <span class="badge rounded-pill text-bg-secondary">Standard (ll=lat,lng)</span>
+                            <span class="badge rounded-pill text-bg-secondary">Dropped Pin (ll + q)</span>
+                            <span class="badge rounded-pill text-bg-secondary">Address (?address=...)</span>
+                            <span class="badge rounded-pill text-bg-secondary">Directions (daddr=...)</span>
+                            <span class="badge rounded-pill text-bg-secondary">Short Links (@lat,lng,z)</span>
+                        </div>
+                        <p class="small text-muted mb-0" style="opacity: 0.8;">
+                            <strong>Output Reliability:</strong> Generated links use the industry-proven <code>https://www.google.com/maps?q=Label@lat,lng</code> format for perfect, labeled pin drops.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Code Modal -->
+    <div class="modal fade" id="qrModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content bg-transparent border-0">
+                <div class="modal-header bg-dark text-white rounded-top-3 border-0">
+                    <h5 class="modal-title">Scan to Open</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center" style="background-color: var(--card-color);">
+                    <div id="qr-code-container"></div>
+                    <p class="mt-3 small text-muted mb-0">Open camera and scan to view in Google Maps</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p class="mb-0" style="opacity: 0.7;">&copy; 2023-2025 LinkConverter. All Rights Reserved. Client-Side Processing.</p>
+        </div>
+    </footer>
+
+    <!-- Fixed Footer Credit -->
+    <small style="position: fixed; bottom: 8px; right: 12px; font-size: 10px; color: #9ca3af; opacity: 0.7; pointer-events: none; z-index: 10;">
+        Built by Richard Jettoo
+    </small>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // --- Global State ---
+        let map = null;
+        let marker = null;
+        let conversionHistory = JSON.parse(localStorage.getItem('conversionHistory')) || [];
+        let currentGoogleLink = "";
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            renderHistory();
+            initMap();
+        });
+
+        // --- Map Logic ---
+        function initMap() {
+            // Initialize Leaflet map (default view: World)
+            map = L.map('map-container').setView([20, 0], 2);
+            // Using a contrast-friendly tile layer for both dark/light modes
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+        }
+
+        function updateMap(lat, lng, label) {
+            if (!lat || !lng) {
+                document.getElementById('map-placeholder').style.display = 'flex';
+                document.getElementById('coords-badge').style.display = 'none';
+                return;
+            }
+
+            // Hide placeholder
+            document.getElementById('map-placeholder').style.display = 'none';
+            document.getElementById('coords-badge').textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+            document.getElementById('coords-badge').style.display = 'inline-block';
+
+            // Resize map (fix for display:none init issues)
+            setTimeout(() => { map.invalidateSize(); }, 100);
+
+            // Update View
+            map.setView([lat, lng], 15);
+
+            // Update Marker
+            if (marker) map.removeLayer(marker);
+            marker = L.marker([lat, lng]).addTo(map);
+            if (label) marker.bindPopup(label).openPopup();
+        }
+
+        // --- Core Conversion Logic ---
+        function extractUrlFromText(text) {
+            // Aggressive regex that captures maps.apple.com even if protocol is missing
+            const urlRegex = /((https?:\/\/)?(www\.)?maps\.apple\.com\/[^\s<>"]+)/gi;
+            const match = text.match(urlRegex);
+            return match ? match[0] : null;
+        }
+
+        function processConversion() {
+            const input = document.getElementById('appleMapsUrl').value.trim();
+            
+            if (!input) {
+                showToast('Please paste an Apple Maps link or coordinates.', 'warning');
+                return;
+            }
+
+            // 1. Extract URL if buried in text
+            let appleUrl = extractUrlFromText(input);
+            
+            // If regex failed, check if the input itself looks like a URL
+            if (!appleUrl && (input.includes('apple.com') || input.includes('http'))) {
+                appleUrl = input; 
+            }
+
+            // Sanitize: Remove wrapping chars < > " '
+            if (appleUrl) {
+                appleUrl = appleUrl.replace(/[<>"']/g, '');
+            } else {
+                // If we STILL don't have a URL, treat the input as the coordinates
+                const coordMatch = input.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+                if (coordMatch) {
+                    // Treat raw coordinates as a valid input
+                    appleUrl = `https://maps.apple.com/?ll=${coordMatch[1]},${coordMatch[2]}`;
+                } else {
+                    showToast('No valid Apple Maps URL or coordinates found.', 'danger');
+                    return;
+                }
+            }
+
+            // Ensure protocol exists for URL constructor
+            if (!appleUrl.startsWith('http')) {
+                appleUrl = 'https://' + appleUrl;
+            }
+
+            try {
+                const result = parseAppleUrl(appleUrl);
+                
+                // Success UI Update
+                document.getElementById('result-section').style.display = 'block';
+                document.getElementById('googleMapsUrl').value = result.googleUrl;
+                document.getElementById('debug-text').textContent = result.description;
+                currentGoogleLink = result.googleUrl;
+
+                // Map Update
+                if (result.coords) {
+                    updateMap(result.coords.lat, result.coords.lng, result.label);
+                } else {
+                    document.getElementById('map-placeholder').style.display = 'flex';
+                    document.getElementById('map-placeholder').innerHTML = `<div><i class="bi bi-geo-alt display-4 text-warning"></i><p>Location found, but no exact coordinates for preview.<br>Link will still work in Google Maps.</p></div>`;
+                    document.getElementById('coords-badge').style.display = 'none';
+                }
+
+                // History
+                addToHistory(result.label || "Location", result.googleUrl);
+                showToast('Conversion Successful!', 'success');
+
+            } catch (e) {
+                console.error(e);
+                showToast('Error: ' + e.message, 'danger');
+            }
+        }
+
+        function parseAppleUrl(urlStr) {
+            const url = new URL(urlStr);
+            const params = new URLSearchParams(url.search);
+            
+            let googleUrl = "";
+            let description = "";
+            let coords = null; // {lat, lng}
+            let label = "";
+
+            // --- Aggressive Coordinates Parsing ---
+
+            // Strategy 1: Coordinates (ll or sll or loc)
+            let latStr = params.get('ll') || params.get('sll') || params.get('loc');
+            
+            // If no explicit param, scan the ENTIRE string for coordinate patterns (e.g. inside path)
+            if (!latStr) {
+                // This regex handles the short link format @37.7749,-122.4194,15z or just the coordinates
+                const globalCoordMatch = urlStr.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+                if (globalCoordMatch) {
+                    latStr = `${globalCoordMatch[1]},${globalCoordMatch[2]}`;
+                }
+            }
+
+            if (latStr) {
+                const parts = latStr.split(',');
+                const lat = parseFloat(parts[0]);
+                const lng = parseFloat(parts[1]);
+                coords = { lat, lng };
+                
+                // Try to find a label
+                const q = params.get('q') || params.get('address') || params.get('t'); // 't' is sometimes title
+                label = q ? decodeURIComponent(q) : "Dropped Pin"; // Default label for pin
+
+                // Construct Google URL using the canonical www.google.com/maps?q=Label@lat,lng format
+                const encodedLabel = encodeURIComponent(label).replace(/%20/g, '+');
+
+                // If a clear name/query was found, use the labeled pin format. Otherwise, use simple coordinates.
+                if (label !== "Dropped Pin" && label !== "Current Location") {
+                    // PIN WITH CUSTOM LABEL (THE ROBUST FORMAT)
+                    googleUrl = `https://www.google.com/maps?q=${encodedLabel}@${lat},${lng}`;
+                    description = `Coordinates + Labeled Pin (www.google.com): "${label}"`;
+                } else {
+                    // SIMPLE PIN AT COORDINATES
+                    googleUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+                    description = `Coordinates Only (www.google.com): ${lat}, ${lng}`;
+                }
+                
+                return { googleUrl, description, coords, label };
+            }
+
+            // Strategy 2: Address / Query Only (No coordinates found)
+            const query = params.get('address') || params.get('q') || params.get('daddr') || params.get('destination');
+            
+            if (query) {
+                label = decodeURIComponent(query);
+                
+                // Check if it's directions
+                if (params.has('daddr') || params.has('destination') || url.pathname.includes('directions')) {
+                     // Use the www.google.com/maps/dir/ for directions
+                     googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`;
+                     if (params.has('saddr')) googleUrl += `&origin=${encodeURIComponent(params.get('saddr'))}`;
+                     description = "Directions Search (Saddr to Daddr)";
+                } else {
+                    // Use the canonical query search link
+                    googleUrl = `https://www.google.com/maps?q=${encodeURIComponent(query).replace(/%20/g, '+')}`;
+                    description = `Address/Search Query (www.google.com): ${label}`;
+                }
+                
+                return { googleUrl, description, coords: null, label };
+            }
+
+            // Strategy 3: Fallback - Path Inference
+            const pathParts = url.pathname.split('/');
+            const usefulParts = pathParts.filter(p => p && !['place', 'us', 'go', 'loc'].includes(p.toLowerCase()));
+            
+            if (usefulParts.length > 0) {
+                const potentialName = decodeURIComponent(usefulParts[0]).replace(/\+/g, ' ');
+                if (!/^\d+$/.test(potentialName)) {
+                    label = potentialName;
+                    googleUrl = `https://www.google.com/maps?q=${encodeURIComponent(potentialName).replace(/%20/g, '+')}`;
+                    description = "Fallback: Path Name Inference (www.google.com)";
+                    return { googleUrl, description, coords: null, label };
+                }
+            }
+
+            throw new Error("Could not extract location data. Try copying the specific address.");
+        }
+
+        // --- UI Actions ---
+        function copyToClipboard() {
+            const copyText = document.getElementById("googleMapsUrl");
+            if (!copyText.value) return;
+            
+            // For clipboard API support in iFrames
+            if (document.execCommand('copy')) {
+                copyText.select();
+                document.execCommand('copy');
+                showToast('Link copied to clipboard!', 'success');
+            } else {
+                 showToast('Failed to copy. Please manually copy the link.', 'danger');
+            }
+        }
+
+        function openInGoogleMaps() {
+            if (currentGoogleLink) {
+                window.open(currentGoogleLink, '_blank');
+            }
+        }
+
+        function showQRCode() {
+            if (!currentGoogleLink) return;
+            const container = document.getElementById("qr-code-container");
+            container.innerHTML = ""; // Clear previous
+            new QRCode(container, {
+                text: currentGoogleLink,
+                width: 128,
+                height: 128,
+                colorDark : "#000000",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+            const qrModal = new bootstrap.Modal(document.getElementById('qrModal'));
+            qrModal.show();
+        }
+
+        // --- History & Persistence ---
+        function addToHistory(label, url) {
+            // Check if the link being added is the same as the last one
+            if (conversionHistory.length > 0 && conversionHistory[0].url === url) return;
+
+            const item = {
+                label: label,
+                url: url,
+                timestamp: new Date().toLocaleString()
+            };
+
+            conversionHistory.unshift(item); // Add to top
+            if (conversionHistory.length > 10) conversionHistory.pop(); // Keep last 10
+            
+            localStorage.setItem('conversionHistory', JSON.stringify(conversionHistory));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            list.innerHTML = '';
+            
+            if (conversionHistory.length === 0) {
+                list.innerHTML = '<div class="text-muted text-center py-3" style="opacity: 0.7;">No history yet.</div>';
+                return;
+            }
+
+            conversionHistory.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `
+                    <div class="history-content" onclick="document.getElementById('appleMapsUrl').value = '${item.url}'; processConversion();">
+                        <div class="fw-bold small text-truncate" style="max-width: 250px;">${item.label}</div>
+                        <div class="text-muted" style="font-size: 0.75rem">${item.timestamp}</div>
+                    </div>
+                    <a href="${item.url}" target="_blank" class="btn btn-sm btn-outline-dark ms-2" title="Open Google Link"><i class="bi bi-box-arrow-up-right"></i></a>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function clearHistory() {
+            conversionHistory = [];
+            localStorage.removeItem('conversionHistory');
+            renderHistory();
+        }
+
+        // --- Theme Management ---
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'dark'; // Defaulting to dark mode
+            document.body.setAttribute('data-theme', savedTheme);
+        }
+
+        function toggleTheme() {
+            const current = document.body.getAttribute('data-theme');
+            const next = current === 'light' ? 'dark' : 'light';
+            document.body.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+        }
+
+        // --- Toast Notification ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const id = 'toast-' + Date.now();
+            
+            const html = `
+                <div id="${id}" class="toast align-items-center text-white bg-${type} border-0 show" role="alert" aria-live="assertive" aria-atomic="true">
+                    <div class="d-flex">
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close" onclick="document.getElementById('${id}').remove()"></button>
+                    </div>
+                </div>
+            `;
+            
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = html;
+            container.appendChild(wrapper.firstElementChild);
+
+            // Auto remove after 3s
+            setTimeout(() => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.classList.remove('show');
+                    setTimeout(() => el.remove(), 300);
+                }
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
